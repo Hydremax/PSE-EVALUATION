@@ -1,0 +1,393 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Grille universelle PSE</title>
+<style>
+:root{font:16px/1.5 system-ui,sans-serif;color:#142d32;background:#f0f5f4;--accent:#005b52;--line:#c9dbd6}
+*{box-sizing:border-box}
+body{margin:0}
+header{background:#103935;color:white;padding:2rem max(1rem,calc((100% - 940px)/2))}
+h1,h2,p{margin:0 0 .65rem}
+h1{font-size:clamp(1.7rem,5vw,2.7rem);line-height:1.13}
+h2{font-size:1.25rem}
+header p{margin:0;color:#d4ede6}
+main{width:min(940px,calc(100% - 2rem));margin:1rem auto 3rem}
+nav,.actions{display:flex;flex-wrap:wrap;gap:.55rem;align-items:center}
+nav{margin-bottom:1rem}
+section,.print-sheet{background:white;border:1px solid var(--line);border-radius:16px;padding:clamp(.85rem,3vw,1.5rem);margin-bottom:1rem}
+button,input,select,textarea{font:inherit}
+button,select,input,textarea{border:1px solid #76968f;border-radius:8px;background:white;color:inherit;padding:.52rem .7rem;min-height:44px}
+button{cursor:pointer;font-weight:650}
+button.primary,[aria-pressed=true]{background:var(--accent);color:white;border-color:var(--accent)}
+:focus-visible{outline:3px solid #b46b00;outline-offset:2px}
+label{display:grid;gap:.2rem;font-size:.94rem;font-weight:650;min-width:0}
+label>input,label>select,textarea{width:100%;min-width:0;font-weight:400}
+textarea{resize:vertical}
+.fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:.75rem;margin:.75rem 0}
+.criteria{display:grid;gap:.55rem;margin:.8rem 0}
+.criterion{display:grid;grid-template-columns:1.3fr 1.5fr .65fr auto;gap:.55rem;align-items:end;background:#f2f7f5;padding:.65rem;border-radius:9px}
+.score-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(100px,160px);gap:.6rem;align-items:center;padding:.5rem 0;border-bottom:1px solid var(--line)}
+.score-row small{display:block;color:#385854}
+.score-row strong{overflow-wrap:anywhere}
+.note{background:#e2f2eb;padding:.85rem 1rem;border-radius:10px;margin-bottom:1rem}
+.note strong{font-size:1.4rem}
+table{width:100%;border-collapse:collapse;table-layout:fixed;margin:.65rem 0 1rem}
+th,td{text-align:left;padding:.45rem;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+th{background:#e2f2eb}
+td:not(:first-child),th:not(:first-child){text-align:center}
+.hint{color:#385854;font-size:.9rem}
+.notice{color:#7d3500}
+#print-sheet{display:none}
+[hidden]{display:none!important}
+@media(max-width:670px){.criterion{grid-template-columns:1fr 1fr}.criterion button{justify-self:start}}
+@media print{
+ @page{size:A4;margin:13mm}
+ body{background:white;font-size:10pt;color:black}
+ header,nav,main>section{display:none!important}
+ main{width:auto;margin:0}
+ #print-sheet{display:block!important;border:0;padding:0;margin:0}
+ h2,h3{break-after:avoid}
+ thead{display:table-header-group}
+ tr{break-inside:avoid}
+ #print-comment{white-space:pre-wrap;overflow-wrap:anywhere}
+}
+</style>
+</head>
+<body>
+<header><h1>Grille universelle PSE</h1><p>Prévention-santé-environnement · Évaluation par compétences</p></header>
+<main>
+<nav aria-label="Étapes">
+<button type="button" id="setup-tab" aria-pressed="true" aria-controls="setup">Configurer le sujet</button>
+<button type="button" id="grade-tab" aria-pressed="false" aria-controls="grade">Corriger les copies</button>
+</nav>
+<section id="setup" aria-labelledby="setup-title">
+<h2 id="setup-title">Paramétrer l’évaluation</h2>
+<div class="fields">
+<label>Intitulé du sujet<input id="subject" placeholder="Ex. Le bruit au quotidien"></label>
+<label>Classe<input id="group" placeholder="Ex. 1re Bac Pro"></label>
+</div>
+<p class="hint">Ajoute une ligne par question et compétence évaluée. Pour évaluer la communication sur l’ensemble de la copie, ajoute une ligne C6.</p>
+<div id="criteria" class="criteria"></div>
+<p id="setup-total" aria-live="polite"></p>
+<div class="actions">
+<button type="button" id="add-line">Ajouter une ligne</button>
+<button type="button" id="export-model">Exporter le modèle</button>
+<button type="button" id="import-model">Importer un modèle</button>
+<input type="file" id="model-file" accept=".json,application/json" hidden>
+<button type="button" id="go-grade" class="primary">Passer à la correction</button>
+</div>
+<p class="hint">Le fichier modèle contient le sujet, la classe et le barème. Il permet de réutiliser la grille sur un autre appareil.</p>
+<p id="setup-message" class="notice" role="status"></p>
+</section>
+<section id="grade" aria-labelledby="grade-title" hidden>
+<h2 id="grade-title">Correction</h2>
+<p id="grade-subject"></p>
+<div class="actions">
+<label>Fiche élève<select id="student"></select></label>
+<button type="button" id="new-student">Ajouter une fiche</button>
+</div>
+<div class="fields">
+<label>Nom ou numéro de l’élève<input id="student-name" autocomplete="off"></label>
+<label>Correcteur<input id="teacher" autocomplete="off"></label>
+</div>
+<p class="hint">M · Maîtrisé (100 %) &nbsp; A · Atteint (70 %) &nbsp; I · Insuffisant (35 %) &nbsp; NT · Non traité (0 %)</p>
+<div id="ratings" class="criteria"></div>
+<div class="note"><strong id="overall">— / 20</strong><div id="progress" role="status"></div></div>
+<table aria-label="Résultats par compétence">
+<thead><tr><th>Compétence</th><th>Points</th><th>Réussite</th></tr></thead><tbody id="results"></tbody>
+</table>
+<label>Appréciation<textarea id="comment" rows="3"></textarea></label>
+<div class="actions" style="margin-top:1rem">
+<button type="button" id="print" class="primary">Imprimer / Enregistrer en PDF</button>
+<button type="button" id="reset">Réinitialiser la fiche</button>
+</div>
+<p class="hint">Les fiches restent dans cet onglet. Enregistre chaque fiche en PDF avant de fermer ou de recharger la page.</p>
+</section>
+<article id="print-sheet" class="print-sheet" aria-label="Fiche individuelle à imprimer"></article>
+</main>
+<script>
+'use strict';
+const byId = id => document.getElementById(id);
+const competencies = {
+  C1: "Traiter une information",
+  C2: "Mettre en œuvre une méthode d’analyse dans une situation donnée",
+  C3: "Expliquer un phénomène physiologique, un enjeu environnemental ou une disposition réglementaire, en lien avec une mesure de prévention",
+  C4: "Proposer une solution pour résoudre un problème",
+  C5: "Argumenter un choix",
+  C6: "Communiquer à l’écrit avec une syntaxe claire et un vocabulaire adapté"
+};
+const levels = {M: 1, A: 0.7, I: 0.35, NT: 0};
+const format = new Intl.NumberFormat('fr-FR', {maximumFractionDigits: 2});
+let nextLine = 0;
+const line = (question = '', competency = 'C1', points = '') => ({id: ++nextLine, question, competency, points});
+let criteria = [line('1.1', 'C1', '1'), line('1.2', 'C2', '2')];
+const blankStudent = () => ({name: '', teacher: '', comment: '', ratings: {}});
+let students = [blankStudent()];
+let current = 0;
+
+function element(tag, value) {
+  const node = document.createElement(tag);
+  if (value !== undefined) node.textContent = value;
+  return node;
+}
+function option(value, label) {
+  const node = element('option', label);
+  node.value = value;
+  return node;
+}
+function field(label, control) {
+  const wrapper = element('label', label);
+  wrapper.append(control);
+  return wrapper;
+}
+function pointsOf(value) {
+  const normalized = value.trim().replace(',', '.');
+  return /^(?:\d+(?:\.\d+)?|\.\d+)$/.test(normalized) ? Number(normalized) : NaN;
+}
+function validPoints(value) {
+  return Number.isFinite(pointsOf(value)) && pointsOf(value) > 0;
+}
+function refreshBarème() {
+  const total = criteria.reduce((sum, item) => sum + (validPoints(item.points) ? pointsOf(item.points) : 0), 0);
+  byId('setup-total').textContent = 'Barème saisi · ' + format.format(total) + ' pts. La note finale est ramenée sur 20.';
+}
+function renderSetup() {
+  const container = byId('criteria');
+  container.replaceChildren();
+  criteria.forEach((item, index) => {
+    const row = element('div');
+    row.className = 'criterion';
+    const question = element('input');
+    question.value = item.question;
+    question.placeholder = 'Ex. 1.1 ou Oral';
+    question.oninput = () => { item.question = question.value; };
+    const competency = element('select');
+    for (const [code, title] of Object.entries(competencies)) competency.append(option(code, code + ' · ' + title));
+    competency.value = item.competency;
+    competency.onchange = () => { item.competency = competency.value; };
+    const max = element('input');
+    max.inputMode = 'decimal';
+    max.value = item.points;
+    max.oninput = () => { item.points = max.value; refreshBarème(); };
+    const remove = element('button', 'Supprimer');
+    remove.type = 'button';
+    remove.setAttribute('aria-label', 'Supprimer la ligne ' + (index + 1));
+    remove.onclick = () => {
+      criteria = criteria.filter(entry => entry.id !== item.id);
+      for (const student of students) delete student.ratings[item.id];
+      renderSetup();
+    };
+    row.append(field('Question / critère', question), field('Compétence', competency), field('Points max.', max), remove);
+    container.append(row);
+  });
+  refreshBarème();
+}
+function validateSetup() {
+  const valid = criteria.length > 0 && criteria.every(item => item.question.trim() && validPoints(item.points))
+    && Number.isFinite(criteria.reduce((sum, item) => sum + pointsOf(item.points), 0));
+  byId('setup-message').textContent = valid ? '' : 'Renseigne au moins une ligne avec un libellé et un nombre de points strictement positif.';
+  return valid;
+}
+function show(grade) {
+  if (grade && !validateSetup()) return;
+  byId('setup').hidden = grade;
+  byId('grade').hidden = !grade;
+  byId('setup-tab').setAttribute('aria-pressed', String(!grade));
+  byId('grade-tab').setAttribute('aria-pressed', String(grade));
+  if (grade) renderGrade();
+}
+function refreshStudents() {
+  byId('student').replaceChildren(...students.map((student, index) =>
+    option(String(index), 'Fiche ' + (index + 1) + (student.name.trim() ? ' · ' + student.name.trim() : ''))));
+  byId('student').value = String(current);
+}
+function rowOf(values) {
+  const row = element('tr');
+  for (const value of values) row.append(element('td', value));
+  return row;
+}
+function calculate(items, ratings) {
+  const totals = {};
+  let count = 0;
+  let earned = 0;
+  let max = 0;
+  for (const item of items) {
+    const group = totals[item.competency] ??= {earned: 0, max: 0, pending: 0};
+    const points = pointsOf(item.points);
+    const rating = ratings[item.id];
+    max += points;
+    group.max += points;
+    if (!Object.hasOwn(levels, rating)) {
+      group.pending++;
+      continue;
+    }
+    const score = points * levels[rating];
+    count++;
+    earned += score;
+    group.earned += score;
+  }
+  return {totals, count, note: count === items.length && max > 0 ? earned / max * 20 : null};
+}
+function refreshResults() {
+  const result = calculate(criteria, students[current].ratings);
+  const overall = result.note === null ? '— / 20' : format.format(result.note) + ' / 20';
+  byId('overall').textContent = overall;
+  byId('progress').textContent = result.count + ' / ' + criteria.length + ' lignes renseignées';
+  const rows = Object.keys(competencies).filter(code => result.totals[code]).map(code => {
+    const group = result.totals[code];
+    const max = format.format(group.max);
+    return [code + ' · ' + competencies[code], (group.pending ? '—' : format.format(group.earned)) + ' / ' + max,
+      group.pending ? '—' : format.format(group.earned / group.max * 100) + ' %'];
+  });
+  byId('results').replaceChildren(...rows.map(rowOf));
+  return {overall, rows};
+}
+function title() {
+  return byId('subject').value.trim() || 'Évaluation de PSE';
+}
+function renderGrade() {
+  const student = students[current];
+  byId('grade-subject').textContent = title() + (byId('group').value.trim() ? ' · ' + byId('group').value.trim() : '');
+  refreshStudents();
+  byId('student-name').value = student.name;
+  byId('teacher').value = student.teacher;
+  byId('comment').value = student.comment;
+  const ratings = byId('ratings');
+  ratings.replaceChildren();
+  for (const item of criteria) {
+    const row = element('div');
+    row.className = 'score-row';
+    const description = element('div');
+    description.append(element('strong', item.question), element('small', item.competency + ' · ' + format.format(pointsOf(item.points)) + ' pts'));
+    const select = element('select');
+    select.setAttribute('aria-label', 'Niveau pour ' + item.question + ' · ' + item.competency);
+    select.append(option('', 'À renseigner'), ...Object.keys(levels).map(value => option(value, value)));
+    select.value = student.ratings[item.id] || '';
+    select.onchange = () => {
+      student.ratings[item.id] = select.value;
+      refreshResults();
+    };
+    row.append(description, select);
+    ratings.append(row);
+  }
+  refreshResults();
+}
+function printTable(headings, rows) {
+  const table = element('table');
+  const thead = element('thead');
+  const header = element('tr');
+  for (const heading of headings) {
+    const cell = element('th', heading);
+    cell.scope = 'col';
+    header.append(cell);
+  }
+  thead.append(header);
+  const body = element('tbody');
+  body.append(...rows.map(rowOf));
+  table.append(thead, body);
+  return table;
+}
+function preparePrint() {
+  if (byId('grade').hidden) {
+    byId('print-sheet').replaceChildren(element('p', 'Ouvre une fiche dans « Corriger les copies » pour l’imprimer.'));
+    return;
+  }
+  const student = students[current];
+  const result = refreshResults();
+  const sheet = byId('print-sheet');
+  const comment = element('p', student.comment.trim() || '—');
+  comment.id = 'print-comment';
+  const details = criteria.map(item => {
+    const rating = student.ratings[item.id];
+    const max = pointsOf(item.points);
+    const score = rating ? format.format(max * levels[rating]) : '—';
+    return [item.question, item.competency, rating || '—', score + ' / ' + format.format(max)];
+  });
+  sheet.replaceChildren(
+    element('h2', title()),
+    element('p', ['PSE · Fiche individuelle', byId('group').value.trim()].filter(Boolean).join(' · ')),
+    element('p', 'Élève : ' + (student.name.trim() || 'Fiche ' + (current + 1)) + ' · Correcteur : ' + (student.teacher.trim() || '—')),
+    element('h3', 'Note globale · ' + result.overall),
+    printTable(['Compétence', 'Points', 'Réussite'], result.rows),
+    printTable(['Question / critère', 'Compétence', 'Niveau', 'Points'], details),
+    element('p', 'M · Maîtrisé (100 %)   A · Atteint (70 %)   I · Insuffisant (35 %)   NT · Non traité (0 %)'),
+    element('h3', 'Appréciation'), comment
+  );
+}
+byId('setup-tab').onclick = () => show(false);
+byId('grade-tab').onclick = byId('go-grade').onclick = () => show(true);
+byId('add-line').onclick = () => {
+  criteria.push(line());
+  renderSetup();
+  byId('criteria').lastElementChild.querySelector('input').focus();
+};
+byId('student').onchange = event => {
+  current = Number(event.target.value);
+  renderGrade();
+};
+byId('new-student').onclick = () => {
+  current = students.push(blankStudent()) - 1;
+  renderGrade();
+  byId('student-name').focus();
+};
+for (const [id, key] of [['student-name', 'name'], ['teacher', 'teacher'], ['comment', 'comment']]) {
+  byId(id).oninput = event => {
+    students[current][key] = event.target.value;
+    if (key === 'name') refreshStudents();
+  };
+}
+byId('reset').onclick = () => {
+  if (!confirm('Effacer les saisies de la fiche en cours ?')) return;
+  students[current] = blankStudent();
+  renderGrade();
+};
+byId('print').onclick = () => { preparePrint(); window.print(); };
+window.addEventListener('beforeprint', preparePrint);
+byId('export-model').onclick = () => {
+  if (!validateSetup()) return;
+  const model = {
+    version: 1, subject: byId('subject').value, group: byId('group').value,
+    criteria: criteria.map(({question, competency, points}) => ({question, competency, points}))
+  };
+  const url = URL.createObjectURL(new Blob([JSON.stringify(model, null, 2)], {type: 'application/json'}));
+  const link = element('a');
+  link.href = url;
+  link.download = 'modele-grille-pse.json';
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 30000);
+};
+byId('import-model').onclick = () => byId('model-file').click();
+byId('model-file').onchange = async event => {
+  const file = event.target.files[0];
+  event.target.value = '';
+  if (!file) return;
+  const status = byId('setup-message');
+  try {
+    const model = JSON.parse(await file.text());
+    if (model?.version !== 1 || typeof model.subject !== 'string' || typeof model.group !== 'string'
+      || !Array.isArray(model.criteria) || !model.criteria.length || !model.criteria.every(item =>
+        item && typeof item.question === 'string' && item.question.trim() && Object.hasOwn(competencies, item.competency)
+        && typeof item.points === 'string' && validPoints(item.points))
+      || !Number.isFinite(model.criteria.reduce((sum, item) => sum + pointsOf(item.points), 0))) {
+      throw new Error('Modèle invalide');
+    }
+    if (!confirm('Remplacer le sujet et repartir avec une fiche élève vierge ?')) return;
+    byId('subject').value = model.subject;
+    byId('group').value = model.group;
+    criteria = model.criteria.map(item => line(item.question, item.competency, item.points));
+    students = [blankStudent()];
+    current = 0;
+    renderSetup();
+    status.textContent = 'Modèle importé.';
+  } catch {
+    status.textContent = 'Impossible de lire ce modèle. Choisis un fichier JSON exporté depuis la grille PSE.';
+  }
+};
+renderSetup();
+</script>
+</body>
+</html>
